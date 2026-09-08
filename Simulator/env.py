@@ -68,8 +68,8 @@ class EventsCfg:
         mode="reset",
         params={
             "object_names": OBJECT_NAMES,
-            "x_range": (0.24, 0.80),
-            "y_range": (-0.40, 0.40),
+            "x_range": (0.30, 0.68),
+            "y_range": (-0.30, 0.30),
             "min_separation": 0.09,
         },
     )

@@ -105,6 +105,9 @@ def main():
         device=device,
     )
     default_arm_joint_pos = robot.data.default_joint_pos[:, robot_entity_cfg.joint_ids].clone()
+    # (num_envs, 7, 2) -- used to clamp the IK solution so a near-singular Jacobian at the
+    # edge of the workspace can't produce (and record) a physically impossible joint target.
+    arm_joint_limits = robot.data.joint_pos_limits[:, robot_entity_cfg.joint_ids, :].clone()
 
     bin_pos_b = torch.tensor([0.6, 0.3, 0.0], device=device).expand(env.num_envs, 3)
 
@@ -155,6 +158,7 @@ def main():
             root_pose_w[:, 0:3], root_pose_w[:, 3:7], ee_pose_w[:, 0:3], ee_pose_w[:, 3:7]
         )
         joint_pos_des = ik_controller.compute(ee_pos_b, ee_quat_b, jacobian, joint_pos)
+        joint_pos_des = torch.clamp(joint_pos_des, arm_joint_limits[..., 0], arm_joint_limits[..., 1])
 
         arm_action = torch.where(settling.unsqueeze(-1), torch.zeros_like(joint_pos_des), joint_pos_des - default_arm_joint_pos)
         gripper_cmd = torch.where(settling.unsqueeze(-1), torch.ones_like(gripper_cmd), gripper_cmd)

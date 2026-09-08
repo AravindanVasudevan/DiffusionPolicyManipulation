@@ -8,6 +8,8 @@ import torch
 IMAGENET_MEAN = np.array([0.485, 0.456, 0.406], dtype=np.float32)
 IMAGENET_STD = np.array([0.229, 0.224, 0.225], dtype=np.float32)
 
+MAX_ABS_JOINT_DELTA = 3.0
+
 
 
 class PickPlaceDataset(Dataset):
@@ -32,14 +34,28 @@ class PickPlaceDataset(Dataset):
                     "actions": g["actions"][:].astype(np.float32),
                 }
 
+        # drop demos with IK blow-up actions before they poison the normalization
+        dropped = []
+        for key in list(self.demo_keys):
+            peak = float(np.abs(self.demos[key]["actions"][:, :7]).max())
+            if peak > MAX_ABS_JOINT_DELTA:
+                dropped.append((key, peak))
+                self.demo_keys.remove(key)
+                del self.demos[key]
+        if dropped:
+            print(f"[dataset] dropped {len(dropped)}/{len(dropped) + len(self.demo_keys)} demo(s) "
+                  f"with joint deltas > {MAX_ABS_JOINT_DELTA} rad: "
+                  + ", ".join(f"{k} ({p:.1f})" for k, p in dropped))
+
         self.index = []
         for key in self.demo_keys:
             for t in range(self.demos[key]["actions"].shape[0]):
                 self.index.append((key, t))
 
         all_actions = np.concatenate([self.demos[k]["actions"] for k in self.demo_keys], axis=0)
-        self.action_min = all_actions.min(axis=0)
-        self.action_max = all_actions.max(axis=0)
+        # hard-clip as a second guard: raw min/max must never leave the physical range
+        self.action_min = np.clip(all_actions.min(axis=0), -MAX_ABS_JOINT_DELTA, MAX_ABS_JOINT_DELTA)
+        self.action_max = np.clip(all_actions.max(axis=0), -MAX_ABS_JOINT_DELTA, MAX_ABS_JOINT_DELTA)
 
     def __len__(self):
 
