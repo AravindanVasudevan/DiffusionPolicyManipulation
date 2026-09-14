@@ -131,7 +131,28 @@ def main():
             all_positions[env_ids, k] = pos
             all_grippers[env_ids, k] = gripper
 
+    def _trim(node, keep_last: int):
+        """Recursively keep only the last `keep_last` entries of every per-step list
+        in a recorded episode's (still-unstacked) data tree."""
+        if isinstance(node, list):
+            del node[: max(0, len(node) - keep_last)]
+        elif isinstance(node, dict):
+            for v in node.values():
+                _trim(v, keep_last)
+
+    def trim_settle_history(env_ids: torch.Tensor, keep_last: int):
+        """Cut the just-finished settle phase down to its last `keep_last` recorded
+        steps, instead of wiping it entirely: enough that a demo still shows the
+        robot genuinely at rest immediately before it commits to moving (so the
+        model has real "hold -> go" examples), without the ~15:1 "hold still" vs.
+        "move" label imbalance that taught it to stay frozen at inference."""
+        if len(env_ids) == 0:
+            return
+        for env_id in env_ids.tolist():
+            _trim(env.recorder_manager.get_episode(env_id).data, keep_last)
+
     SETTLE_STEPS = 15
+    SETTLE_RECORD_TAIL = 1
     settle_countdown = torch.full((env.num_envs,), SETTLE_STEPS, dtype=torch.long, device=device)
 
     phase = torch.zeros(env.num_envs, dtype=torch.long, device=device)
@@ -169,7 +190,9 @@ def main():
 
         settle_countdown = torch.clamp(settle_countdown - 1, min=0)
         just_settled = (settle_countdown == 0) & settling
-        capture_waypoints(just_settled.nonzero(as_tuple=False).squeeze(-1))
+        just_settled_ids = just_settled.nonzero(as_tuple=False).squeeze(-1)
+        capture_waypoints(just_settled_ids)
+        trim_settle_history(just_settled_ids, SETTLE_RECORD_TAIL)
 
         phase_steps += torch.where(settling, torch.zeros_like(phase_steps), torch.ones_like(phase_steps))
         advance = (~settling) & (phase_steps >= dwell[phase])
