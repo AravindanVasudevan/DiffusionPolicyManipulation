@@ -152,7 +152,7 @@ def main():
             _trim(env.recorder_manager.get_episode(env_id).data, keep_last)
 
     SETTLE_STEPS = 15
-    SETTLE_RECORD_TAIL = 1
+    SETTLE_RECORD_TAIL = 5
     settle_countdown = torch.full((env.num_envs,), SETTLE_STEPS, dtype=torch.long, device=device)
 
     phase = torch.zeros(env.num_envs, dtype=torch.long, device=device)

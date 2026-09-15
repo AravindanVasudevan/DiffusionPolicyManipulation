@@ -71,6 +71,8 @@ class EventsCfg:
             "x_range": (0.30, 0.68),
             "y_range": (-0.30, 0.30),
             "min_separation": 0.09,
+            "exclude_xy": (0.6, 0.3),
+            "exclude_radius": 0.18,
         },
     )
     
