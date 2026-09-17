@@ -131,28 +131,30 @@ def main():
             all_positions[env_ids, k] = pos
             all_grippers[env_ids, k] = gripper
 
-    def _trim(node, keep_last: int):
-        """Recursively keep only the last `keep_last` entries of every per-step list
-        in a recorded episode's (still-unstacked) data tree."""
-        if isinstance(node, list):
-            del node[: max(0, len(node) - keep_last)]
-        elif isinstance(node, dict):
-            for v in node.values():
-                _trim(v, keep_last)
-
-    def trim_settle_history(env_ids: torch.Tensor, keep_last: int):
-        """Cut the just-finished settle phase down to its last `keep_last` recorded
-        steps, instead of wiping it entirely: enough that a demo still shows the
-        robot genuinely at rest immediately before it commits to moving (so the
-        model has real "hold -> go" examples), without the ~15:1 "hold still" vs.
-        "move" label imbalance that taught it to stay frozen at inference."""
+    def trim_idle_point(env_ids: torch.Tensor, keep_last: int = 4):
+        """At an idle point (still settling, or already arrived at the current
+        waypoint), keep only the most recent `keep_last` recorded frames. Called
+        every step an env is idle, once its idle run exceeds keep_last, so it pops
+        exactly the oldest frame of *that run* each time -- a sliding window, not
+        a wipe of everything recorded before the idle run started. This covers
+        every pause in a demo (opening settle, arrival at each waypoint), not just
+        the first one, so a demo can't teach the model that "hold still" is most
+        of what pick-and-place looks like."""
         if len(env_ids) == 0:
             return
         for env_id in env_ids.tolist():
-            _trim(env.recorder_manager.get_episode(env_id).data, keep_last)
+            stack = [env.recorder_manager.get_episode(env_id).data]
+            while stack:
+                node = stack.pop()
+                if isinstance(node, dict):
+                    stack.extend(node.values())
+                elif isinstance(node, list) and len(node) >= keep_last + 1:
+                    del node[-(keep_last + 1)]
 
     SETTLE_STEPS = 15
-    SETTLE_RECORD_TAIL = 15
+    ARRIVAL_TOL = 0.01
+    IDLE_KEEP_LAST = 4
+    idle_run_len = torch.zeros(env.num_envs, dtype=torch.long, device=device)
     settle_countdown = torch.full((env.num_envs,), SETTLE_STEPS, dtype=torch.long, device=device)
 
     phase = torch.zeros(env.num_envs, dtype=torch.long, device=device)
@@ -178,6 +180,8 @@ def main():
         ee_pos_b, ee_quat_b = subtract_frame_transforms(
             root_pose_w[:, 0:3], root_pose_w[:, 3:7], ee_pose_w[:, 0:3], ee_pose_w[:, 3:7]
         )
+        dist_to_target = torch.norm(ee_pos_b - target_pos_b, dim=-1)
+
         joint_pos_des = ik_controller.compute(ee_pos_b, ee_quat_b, jacobian, joint_pos)
         joint_pos_des = torch.clamp(joint_pos_des, arm_joint_limits[..., 0], arm_joint_limits[..., 1])
 
@@ -188,11 +192,13 @@ def main():
         env.step(action)
         step_count += 1
 
+        is_idle_now = settling | (dist_to_target < ARRIVAL_TOL)
+        idle_run_len = torch.where(is_idle_now, idle_run_len + 1, torch.zeros_like(idle_run_len))
+        trim_idle_point((idle_run_len > IDLE_KEEP_LAST).nonzero(as_tuple=False).squeeze(-1), IDLE_KEEP_LAST)
+
         settle_countdown = torch.clamp(settle_countdown - 1, min=0)
         just_settled = (settle_countdown == 0) & settling
-        just_settled_ids = just_settled.nonzero(as_tuple=False).squeeze(-1)
-        capture_waypoints(just_settled_ids)
-        trim_settle_history(just_settled_ids, SETTLE_RECORD_TAIL)
+        capture_waypoints(just_settled.nonzero(as_tuple=False).squeeze(-1))
 
         phase_steps += torch.where(settling, torch.zeros_like(phase_steps), torch.ones_like(phase_steps))
         advance = (~settling) & (phase_steps >= dwell[phase])
@@ -204,6 +210,7 @@ def main():
             phase[reset_ids] = 0
             phase_steps[reset_ids] = 0
             settle_countdown[reset_ids] = SETTLE_STEPS
+            idle_run_len[reset_ids] = 0
 
         done_count = env.recorder_manager.exported_successful_episode_count
         if done_count != last_reported:
