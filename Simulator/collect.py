@@ -132,14 +132,7 @@ def main():
             all_grippers[env_ids, k] = gripper
 
     def trim_idle_point(env_ids: torch.Tensor, keep_last: int = 4):
-        """At an idle point (still settling, or already arrived at the current
-        waypoint), keep only the most recent `keep_last` recorded frames. Called
-        every step an env is idle, once its idle run exceeds keep_last, so it pops
-        exactly the oldest frame of *that run* each time -- a sliding window, not
-        a wipe of everything recorded before the idle run started. This covers
-        every pause in a demo (opening settle, arrival at each waypoint), not just
-        the first one, so a demo can't teach the model that "hold still" is most
-        of what pick-and-place looks like."""
+
         if len(env_ids) == 0:
             return
         for env_id in env_ids.tolist():
