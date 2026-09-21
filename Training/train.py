@@ -116,7 +116,7 @@ def main():
         model = DDP(model, device_ids=[local_rank])
     core = model.module if ddp else model
 
-    optimizer = torch.optim.AdamW(model.parameters(), lr=1e-4, weight_decay=1e-6)
+    optimizer = torch.optim.AdamW(model.parameters(), lr=1e-3, weight_decay=1e-6)
     if resume_ckpt is not None and "optimizer" in resume_ckpt:
         optimizer.load_state_dict(resume_ckpt["optimizer"])
 
