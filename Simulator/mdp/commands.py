@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import random
 import torch
 from typing import TYPE_CHECKING
 
@@ -10,19 +9,19 @@ from isaaclab.utils import configclass
 if TYPE_CHECKING:
     from isaaclab.envs import ManagerBasedRLEnv
 
-from .text_encoder import embed_text
+from Utils.utils import embed_text
 
 
 TEXT_TEMPLATES = {
-    "object_cube_red": ["red cube"],
-    "object_cube_green": ["green cube"],
-    "object_cube_blue": ["blue cube"],
-    "object_cuboid_red": ["red block"],
-    "object_cuboid_green": ["green block"],
-    "object_cuboid_blue": ["blue block"],
-    "object_cylinder_red": ["red cylinder"],
-    "object_cylinder_green": ["green cylinder"],
-    "object_cylinder_blue": ["blue cylinder"],
+    "object_cube_red": "red cube",
+    "object_cube_green": "green cube",
+    "object_cube_blue": "blue cube",
+    "object_cuboid_red": "red block",
+    "object_cuboid_green": "green block",
+    "object_cuboid_blue": "blue block",
+    "object_cylinder_red": "red cylinder",
+    "object_cylinder_green": "green cylinder",
+    "object_cylinder_blue": "blue cylinder",
 }
 
 
@@ -48,7 +47,7 @@ class PickPlaceCommand(CommandTerm):
 
         idx = torch.randint(len(self.cfg.object_names), (len(env_ids),), device=self.device)
         self.object_idx[env_ids] = idx
-        texts = [random.choice(TEXT_TEMPLATES[self.cfg.object_names[i]]) for i in idx.tolist()]
+        texts = [TEXT_TEMPLATES[self.cfg.object_names[i]] for i in idx.tolist()]
         self.text_embedding[env_ids] = embed_text(texts, self.device)
 
     def _update_command(self):

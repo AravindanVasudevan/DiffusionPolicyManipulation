@@ -1,10 +1,10 @@
 import isaaclab.sim as sim_utils
 from isaaclab.assets import ArticulationCfg, AssetBaseCfg, RigidObjectCfg
 from isaaclab.scene import InteractiveSceneCfg
-from isaaclab.sensors import CameraCfg
+from isaaclab.sensors import CameraCfg, ContactSensorCfg
 from isaaclab.utils import configclass
 from isaaclab.utils.assets import ISAAC_NUCLEUS_DIR
-from isaaclab_assets.robots.franka import FRANKA_PANDA_CFG
+from isaaclab_assets.robots.franka import FRANKA_PANDA_HIGH_PD_CFG
 
 import itertools
 
@@ -34,18 +34,6 @@ def _spawn_cfg(shape: str, color: tuple):
     if shape == "cylinder":
         return sim_utils.CylinderCfg(radius=0.02, height=0.05, **common)
 
-def make_record_camera(width: int = 640, height: int = 480, fps: float = 30.0) -> CameraCfg:
-    
-    return CameraCfg(
-        prim_path="{ENV_REGEX_NS}/record_cam",
-        update_period=1.0 / fps,
-        height=height,
-        width=width,
-        data_types=["rgb"],
-        spawn=sim_utils.PinholeCameraCfg(focal_length=24.0, clipping_range=(0.05, 20.0)),
-        offset=CameraCfg.OffsetCfg(pos=(1.8, 1.2, 1.2), convention="world"),
-    )
-
 
 @configclass
 class PickPlaceSceneCfg(InteractiveSceneCfg):
@@ -69,8 +57,9 @@ class PickPlaceSceneCfg(InteractiveSceneCfg):
     )
 
     #Franka robot
-    robot: ArticulationCfg = FRANKA_PANDA_CFG.replace(
+    robot: ArticulationCfg = FRANKA_PANDA_HIGH_PD_CFG.replace(
         prim_path="{ENV_REGEX_NS}/Robot",
+        spawn=FRANKA_PANDA_HIGH_PD_CFG.spawn.replace(activate_contact_sensors=True),
     )
 
     #target
@@ -92,6 +81,21 @@ class PickPlaceSceneCfg(InteractiveSceneCfg):
         data_types=["rgb"],
         spawn=sim_utils.PinholeCameraCfg(),
         offset=CameraCfg.OffsetCfg(pos=(0.05, 0.0, 0.0), convention="ros"),
+    )
+
+    #force sensor
+    left_finger_force_sensor = ContactSensorCfg(
+        prim_path="{ENV_REGEX_NS}/Robot/panda_leftfinger",
+        track_pose=True,
+        update_period=0.0,
+        history_length=1
+    )
+
+    right_finger_force_sensor = ContactSensorCfg(
+        prim_path="{ENV_REGEX_NS}/Robot/panda_rightfinger",
+        track_pose=True,
+        update_period=0.0,
+        history_length=1
     )
 
     #lighting

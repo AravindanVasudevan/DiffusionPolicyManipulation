@@ -25,6 +25,7 @@ class ObservationsCfg:
             func=mdp.ee_position,
             params={"robot_cfg": SceneEntityCfg("robot", body_names=["panda_hand"])},
         )
+        grasping = ObsTerm(func=mdp.force_val_bool)
         image = ObsTerm(
             func=mdp.image,
             params={"sensor_cfg": SceneEntityCfg("camera"), "data_type": "rgb", "normalize": False},
@@ -42,7 +43,7 @@ class ActionsCfg:
     """The actions"""
 
     arm_action = mdp.JointPositionActionCfg(
-        asset_name="robot", joint_names=["panda_joint.*"], scale=1.0
+        asset_name="robot", joint_names=["panda_joint.*"], scale=1.0, use_default_offset=False,
     )
     gripper_action = mdp.BinaryJointPositionActionCfg(
         asset_name="robot", joint_names=["panda_finger.*"],
@@ -88,8 +89,8 @@ class TerminationsCfg:
     """Events which ends the episode"""
 
     time_out = DoneTerm(func=mdp.time_out, time_out=True)
-    object_placed = DoneTerm(
-        func=mdp.object_in_target_bin,
+    success = DoneTerm(
+        func=mdp.object_placed_and_released,
         params={"object_names": OBJECT_NAMES},
     )
     object_dropping = DoneTerm(
@@ -111,4 +112,4 @@ class PickPlaceEnvCfg(ManagerBasedRLEnvCfg):
     def __post_init__(self):
         self.decimation = 2
         self.sim.dt = 1 / 60
-        self.episode_length_s = 5.0
+        self.episode_length_s = 10.0

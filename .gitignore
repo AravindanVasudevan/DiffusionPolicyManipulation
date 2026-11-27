@@ -3,5 +3,5 @@ __pycache__/
 
 *.hdf5
 checkpoints
-Evaluation/videos/
+Dataset/
 *.mp4
