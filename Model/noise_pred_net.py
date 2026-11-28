@@ -54,8 +54,7 @@ class ConditionalResBlock1D(nn.Module):
         return h + self.residual(x)
 
 class NoisePredNet(nn.Module):
-    """Simplified 1D conditional U-Net over the action-chunk sequence.
-    Two down/up levels -- action_horizon must be divisible by 4."""
+    """Simplified 1D conditional U-Net over the action-chunk sequence."""
 
     def __init__(self, action_dim: int, cond_dim: int, time_dim: int = 128, base_channels: int = 64):
 

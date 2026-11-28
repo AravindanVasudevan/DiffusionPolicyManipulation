@@ -18,13 +18,7 @@ def randomize_object_pos_on_table(
     exclude_xy: tuple[float, float] | None = None,
     exclude_radius: float = 0.0,
 ):
-    """Reseting the objects pos without overlapping.
-
-    exclude_xy/exclude_radius keep objects from spawning inside another fixed-position
-    prop's footprint (e.g. the target bin) -- without this, an object can land close
-    enough to already satisfy a "placed in the bin" success check before the episode
-    even starts moving, exporting a 1-frame "demo" that teaches standing still is success.
-    """
+    """Reseting the objects pos without overlapping.    """
 
     assets = [env.scene[name] for name in object_names]
     device = assets[0].device
