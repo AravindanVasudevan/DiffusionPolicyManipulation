@@ -90,24 +90,26 @@ if __name__ == "__main__":
 
         def object_pos_b() -> torch.Tensor:
             """Position of each env's commanded object. (N, 3)"""
+
             pos_w = torch.stack([env.scene[n].data.root_pos_w for n in OBJECT_NAMES], dim=1)  # (N, 9, 3)
             return pos_w[envs, command.object_idx] - robot.data.root_pos_w
 
         def hand_pose_b() -> tuple[torch.Tensor, torch.Tensor]:
             """Current panda_hand pose. ((N, 3), (N, 4))"""
+
             root = robot.data.root_pose_w
             hand = robot.data.body_pose_w[:, hand_id]
             return subtract_frame_transforms(root[:, :3], root[:, 3:7], hand[:, :3], hand[:, 3:7])
 
         def solve_ik(hand_taget: torch.Tensor) -> torch.Tensor:
             """Inv. kinematics solver function"""
+
             ik.set_command(torch.cat([hand_taget, down_quat], dim=-1))
             hand_pos, hand_quat = hand_pose_b()
             jacobian = robot.root_physx_view.get_jacobians()[:, jacobi_idx, :, arm_cfg.joint_ids]
             joint_pos = robot.data.joint_pos[:, arm_cfg.joint_ids]
             joint_des = ik.compute(hand_pos, hand_quat, jacobian, joint_pos)
             return joint_des.clamp(joint_limits[..., 0], joint_limits[..., 1])
-
 
         phase = torch.zeros(env.num_envs, dtype=torch.long, device=env.device)
         phase_steps = torch.zeros(env.num_envs, dtype=torch.long, device=env.device)
