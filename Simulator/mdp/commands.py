@@ -9,7 +9,7 @@ from isaaclab.utils import configclass
 if TYPE_CHECKING:
     from isaaclab.envs import ManagerBasedRLEnv
 
-from Utils.utils import embed_text
+from Utils.text_embed import embed_text
 
 
 TEXT_TEMPLATES = {
