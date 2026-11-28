@@ -1,0 +1,6 @@
+# Isaac Lab (isaaclab, isaaclab_assets) is installed separately
+torch
+torchvision
+numpy
+h5py
+transformers
