@@ -33,7 +33,7 @@ from Simulator.env import OBJECT_NAMES, PickPlaceEnvCfg
 from Simulator.mdp.commands import TEXT_TEMPLATES
 from Utils.normalization import NORM_PROPRIO_KEYS, normalize_image, normalize_proprio, unnormalize_action
 
-OBS_KEYS = ["image", "joint_pos", "joint_vel", "ee_pos", "grasping"]
+OBS_KEYS = ["image", "joint_pos", "ee_pos", "grasping"]
 TEXT_TO_OBJECT = {text: name for name, text in TEXT_TEMPLATES.items()}
 
 

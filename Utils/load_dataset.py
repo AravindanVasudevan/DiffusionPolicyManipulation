@@ -18,7 +18,7 @@ class PickPlaceDataset(Dataset):
                  data_path: str, 
                  demo_keys: list[str], 
                  stats: dict,
-                 obs_horizon: int = 2, 
+                 obs_horizon: int = 1, 
                  action_horizon: int = 8
     ):
         
@@ -64,7 +64,6 @@ class PickPlaceDataset(Dataset):
         return {
             "image":     torch.from_numpy(image),
             "joint_pos": torch.from_numpy(demo["joint_pos"][obs_idxs]),
-            "joint_vel": torch.from_numpy(demo["joint_vel"][obs_idxs]),
             "ee_pos":    torch.from_numpy(demo["ee_pos"][obs_idxs]),
             "grasping":  torch.from_numpy(demo["grasping"][obs_idxs]),
             "command":   torch.from_numpy(demo["command"]),

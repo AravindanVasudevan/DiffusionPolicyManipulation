@@ -5,7 +5,7 @@ import h5py
 IMAGENET_MEAN = np.array([0.485, 0.456, 0.406], dtype=np.float32)
 IMAGENET_STD = np.array([0.229, 0.224, 0.225], dtype=np.float32)
 
-NORM_PROPRIO_KEYS = ["joint_pos", "joint_vel", "ee_pos"]
+NORM_PROPRIO_KEYS = ["joint_pos", "ee_pos"]
 
 
 def compute_stats(data_path: str, demo_keys: list[str]) -> dict:

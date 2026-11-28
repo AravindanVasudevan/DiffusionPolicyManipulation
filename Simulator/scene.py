@@ -67,7 +67,7 @@ class PickPlaceSceneCfg(InteractiveSceneCfg):
         prim_path="{ENV_REGEX_NS}/TargetBin",
         spawn=sim_utils.CuboidCfg(
             size=(0.15, 0.15, 0.02),
-            visual_material=sim_utils.PreviewSurfaceCfg(diffuse_color=(1.0, 0.2, 0.2)),
+            visual_material=sim_utils.PreviewSurfaceCfg(diffuse_color=(1.0, 1.0, 1.0)),
         ),
         init_state=AssetBaseCfg.InitialStateCfg(pos=(0.6, 0.3, 0.0)),
     )

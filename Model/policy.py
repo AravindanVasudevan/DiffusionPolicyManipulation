@@ -8,7 +8,7 @@ from .scheduler import DDPMScheduler
 
 class DiffusionPolicy(nn.Module):
 
-    def __init__(self, action_dim: int = 8, obs_horizon: int = 2, action_horizon: int = 8, num_train_timesteps: int = 100):
+    def __init__(self, action_dim: int = 8, obs_horizon: int = 1, action_horizon: int = 8, num_train_timesteps: int = 100):
 
         super().__init__()
         self.obs_horizon = obs_horizon
@@ -16,7 +16,7 @@ class DiffusionPolicy(nn.Module):
         self.action_dim = action_dim
 
         self.vision_encoder = build_resnet18_encoder(pretrained=True)
-        vision_dim, proprio_dim, command_dim = 512, 9 + 9 + 3 + 1, 512
+        vision_dim, proprio_dim, command_dim = 512, 9 + 3 + 1, 512  # joint_pos + ee_pos + grasping
         cond_dim = (vision_dim + proprio_dim) * obs_horizon + command_dim
 
         self.noise_pred_net = NoisePredNet(action_dim=action_dim, cond_dim=cond_dim)
@@ -35,7 +35,7 @@ class DiffusionPolicy(nn.Module):
         images = batch["image"].reshape(B * To, *batch["image"].shape[2:])
         vision_feat = self.vision_encoder(images).reshape(B, To, -1)
 
-        proprio = torch.cat([batch["joint_pos"], batch["joint_vel"], batch["ee_pos"], batch["grasping"]], dim=-1)
+        proprio = torch.cat([batch["joint_pos"], batch["ee_pos"], batch["grasping"]], dim=-1)
         obs_feat = torch.cat([vision_feat, proprio], dim=-1).reshape(B, -1)
 
         return torch.cat([obs_feat, batch["command"]], dim=-1)

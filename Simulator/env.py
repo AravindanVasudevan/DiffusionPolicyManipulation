@@ -113,3 +113,4 @@ class PickPlaceEnvCfg(ManagerBasedRLEnvCfg):
         self.decimation = 2
         self.sim.dt = 1 / 60
         self.episode_length_s = 10.0
+        self.num_rerenders_on_reset = 3
