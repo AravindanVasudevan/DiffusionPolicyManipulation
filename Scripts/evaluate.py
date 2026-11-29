@@ -6,7 +6,7 @@ parser = argparse.ArgumentParser(description="Evaluate a trained diffusion polic
 parser.add_argument("--checkpoint", type=str, default="checkpoints/latest.pt", help="Checkpoint to evaluate.")
 parser.add_argument("--num_envs", type=int, default=4, help="Number of parallel envs.")
 parser.add_argument("--num_episodes", type=int, default=50, help="Total episodes to evaluate.")
-parser.add_argument("--exec_horizon", type=int, default=4, help="Actions executed from each predicted chunk before replanning.")
+parser.add_argument("--exec_horizon", type=int, default=8, help="Actions executed from each predicted chunk before replanning.")
 parser.add_argument("--command", type=str, default=None, help="What to pick, e.g. 'red cube'. Default: random object per episode.")
 AppLauncher.add_app_launcher_args(parser)
 args_cli = parser.parse_args()

@@ -18,8 +18,9 @@ class PickPlaceDataset(Dataset):
                  data_path: str, 
                  demo_keys: list[str], 
                  stats: dict,
-                 obs_horizon: int = 1, 
-                 action_horizon: int = 8
+                 obs_horizon: int = 1,
+                 action_horizon: int = 16,
+                 keep_idle: int = 12,
     ):
         
         self.obs_horizon = obs_horizon
@@ -30,19 +31,28 @@ class PickPlaceDataset(Dataset):
         with h5py.File(data_path, "r") as f:
             for key in demo_keys:
                 g = f[f"data/{key}"]
+                raw_action = g["actions"][:].astype(np.float32)
+                t0 = max(0, self._first_motion(raw_action) - keep_idle)
                 demo = {
-                    "image": g["obs/image"][:],
-                    "grasping": g["obs/grasping"][:].astype(np.float32),
+                    "image": g["obs/image"][t0:],
+                    "grasping": g["obs/grasping"][t0:].astype(np.float32),
                     "command": g["obs/command"][0].astype(np.float32),
-                    "action": normalize_action(g["actions"][:].astype(np.float32), stats),
+                    "action": normalize_action(raw_action[t0:], stats),
                 }
                 for k in NORM_PROPRIO_KEYS:
-                    x = g[f"obs/{k}"][:].astype(np.float32)
+                    x = g[f"obs/{k}"][t0:].astype(np.float32)
                     demo[k] = normalize_proprio(x, stats, k)
                 
                 self.demos.append(demo)
 
         self.index = [(d, t) for d, demo in enumerate(self.demos) for t in range(len(demo["action"]))]
+
+    @staticmethod
+    def _first_motion(action: np.ndarray, tol: float = 1e-3) -> int:
+        """First step whose arm command differs from the initial (home-hold) command."""
+
+        moved = np.abs(action[:, :7] - action[:1, :7]).max(axis=1) > tol
+        return int(np.argmax(moved)) if moved.any() else 0
 
     def __len__(self):
         

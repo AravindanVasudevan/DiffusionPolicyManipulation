@@ -8,7 +8,7 @@ from .scheduler import DDPMScheduler
 
 class DiffusionPolicy(nn.Module):
 
-    def __init__(self, action_dim: int = 8, obs_horizon: int = 1, action_horizon: int = 8, num_train_timesteps: int = 100):
+    def __init__(self, action_dim: int = 8, obs_horizon: int = 1, action_horizon: int = 16, num_train_timesteps: int = 100):
 
         super().__init__()
         self.obs_horizon = obs_horizon

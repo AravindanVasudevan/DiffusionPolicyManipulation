@@ -27,6 +27,8 @@ def object_placed_and_released(
         z_threshold: float = 0.05,
         hand_name: str = "panda_hand",
         min_hand_clearance: float = 0.17,
+        require_home: bool = False,
+        home_tol: float = 0.05,
 ) -> torch.Tensor:
     """True when the commanded object is in the target bin, released, and the hand has moved up away from it."""
 
@@ -47,7 +49,12 @@ def object_placed_and_released(
     object_z = _commanded_object_pos_w(env, object_names, command_name)[:, 2]
     retreated = (hand_z - object_z) > min_hand_clearance
 
-    return in_bin & ~grasping & retreated
+    done = in_bin & ~grasping & retreated
+    if require_home:
+        q = robot.data.joint_pos[:, :7]
+        q_home = robot.data.default_joint_pos[:, :7]
+        done &= torch.norm(q - q_home, dim=-1) < home_tol
+    return done
 
 def object_dropped(
     env: ManagerBasedRLEnv,

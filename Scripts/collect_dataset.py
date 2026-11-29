@@ -36,15 +36,18 @@ HAND_ABOVE_TCP = 0.107
 BIN_POS_B = (0.6, 0.3, 0.0)
 DOWN_QUAT = (0.0, 1.0, 0.0, 0.0)
 
-APPROACH, DESCEND, CLOSE, LIFT, MOVE, LOWER, OPEN, RETREAT = range(8)
-PHASE_NAMES = ["APPROACH", "DESCEND", "CLOSE", "LIFT", "MOVE", "LOWER", "OPEN", "RETREAT"]
-GRIPPER_PER_PHASE = [1.0, 1.0, -1.0, -1.0, -1.0, -1.0, 1.0, 1.0]
+WAIT, APPROACH, DESCEND, CLOSE, LIFT, MOVE, LOWER, OPEN, RETREAT, HOME = range(10)
+PHASE_NAMES = ["WAIT", "APPROACH", "DESCEND", "CLOSE", "LIFT", "MOVE", "LOWER", "OPEN", "RETREAT", "HOME"]
+GRIPPER_PER_PHASE = [1.0, 1.0, 1.0, -1.0, -1.0, -1.0, -1.0, 1.0, 1.0, 1.0]
 
 APPROACH_HEIGHT = 0.15
 LIFT_HEIGHT = 0.20
 RELEASE_HEIGHT = 0.05
 GRIPPER_WAIT = 15
 POS_TOL = 0.01
+CONTROL_HZ = 30
+WAIT_STEPS = int(2.5 * CONTROL_HZ)
+HOME_STEPS = int(1.5 * CONTROL_HZ)
 
 
 if __name__ == "__main__":
@@ -114,6 +117,8 @@ if __name__ == "__main__":
         phase = torch.zeros(env.num_envs, dtype=torch.long, device=env.device)
         phase_steps = torch.zeros(env.num_envs, dtype=torch.long, device=env.device)
         grasp_pos = torch.zeros(env.num_envs, 3, device=env.device)
+        home_joints = robot.data.default_joint_pos[:, arm_cfg.joint_ids].clone()
+        home_start = torch.zeros_like(home_joints)
 
         env.reset()
         step, last_reported = 0, 0
@@ -123,6 +128,8 @@ if __name__ == "__main__":
 
             entering_close = (phase == CLOSE) & (phase_steps == 0)
             grasp_pos[entering_close] = obj[entering_close]
+            entering_home = (phase == HOME) & (phase_steps == 0)
+            home_start[entering_home] = robot.data.joint_pos[entering_home][:, arm_cfg.joint_ids]
 
             targets = torch.stack([
                 obj + up(APPROACH_HEIGHT),
@@ -134,10 +141,17 @@ if __name__ == "__main__":
                 bin_pos + up(RELEASE_HEIGHT),
                 bin_pos + up(LIFT_HEIGHT),
             ], dim=1)
-            tcp_target = targets[envs, phase]
+            ik_phase = (phase.clamp(APPROACH, RETREAT) - APPROACH)
+            tcp_target = targets[envs, ik_phase]
             hand_target = tcp_target + up(HAND_ABOVE_TCP)
 
             joint_des = solve_ik(hand_target)
+            waiting = phase == WAIT
+            joint_des[waiting] = home_joints[waiting]
+            homing = phase == HOME
+            alpha = (phase_steps.float() / HOME_STEPS).clamp(max=1.0).unsqueeze(-1)
+            joint_des[homing] = (home_start + alpha * (home_joints - home_start))[homing]
+
             gripper = gripper_table[phase].unsqueeze(-1)
             action = torch.cat([joint_des, gripper], dim=-1)
 
@@ -149,12 +163,12 @@ if __name__ == "__main__":
             reached = torch.norm(hand_pos - hand_target, dim=-1) < POS_TOL
             gripper_phase = (phase == CLOSE) | (phase == OPEN)
             phase_done = torch.where(gripper_phase, phase_steps >= GRIPPER_WAIT, reached)
-            advance = phase_done & (phase < RETREAT)
-            phase = torch.where(advance, phase + 1, phase)
+            phase_done = torch.where(phase == WAIT, phase_steps >= WAIT_STEPS, phase_done)
+            advance = phase_done & (phase < HOME)
             phase_steps = torch.where(advance, torch.zeros_like(phase_steps), phase_steps)
 
             reset_ids = (terminated | truncated).nonzero(as_tuple=False).squeeze(-1)
-            phase[reset_ids] = APPROACH
+            phase[reset_ids] = WAIT
             phase_steps[reset_ids] = 0
 
             n_ok = env.recorder_manager.exported_successful_episode_count

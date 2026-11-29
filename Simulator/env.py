@@ -91,7 +91,7 @@ class TerminationsCfg:
     time_out = DoneTerm(func=mdp.time_out, time_out=True)
     success = DoneTerm(
         func=mdp.object_placed_and_released,
-        params={"object_names": OBJECT_NAMES},
+        params={"object_names": OBJECT_NAMES, "require_home": True},
     )
     object_dropping = DoneTerm(
         func=mdp.object_dropped,
@@ -112,5 +112,5 @@ class PickPlaceEnvCfg(ManagerBasedRLEnvCfg):
     def __post_init__(self):
         self.decimation = 2
         self.sim.dt = 1 / 60
-        self.episode_length_s = 10.0
+        self.episode_length_s = 15.0
         self.num_rerenders_on_reset = 3
