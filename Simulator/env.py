@@ -20,7 +20,6 @@ class ObservationsCfg:
         """What the policy sees"""
 
         joint_pos = ObsTerm(func=mdp.joint_pos_rel)
-        joint_vel = ObsTerm(func=mdp.joint_vel_rel)
         ee_pos = ObsTerm(
             func=mdp.ee_position,
             params={"robot_cfg": SceneEntityCfg("robot", body_names=["panda_hand"])},
