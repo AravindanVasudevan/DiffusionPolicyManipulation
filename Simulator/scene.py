@@ -72,15 +72,19 @@ class PickPlaceSceneCfg(InteractiveSceneCfg):
         init_state=AssetBaseCfg.InitialStateCfg(pos=(0.6, 0.3, 0.0)),
     )
 
-    #camera
+    #camera: egocentric "head" view
     camera = CameraCfg(
-        prim_path="{ENV_REGEX_NS}/Robot/panda_hand/wrist_cam",
+        prim_path="{ENV_REGEX_NS}/HeadCam",
         update_period=1/30.0,
         height=224,
         width=224,
         data_types=["rgb"],
-        spawn=sim_utils.PinholeCameraCfg(),
-        offset=CameraCfg.OffsetCfg(pos=(0.05, 0.0, 0.0), convention="ros"),
+        spawn=sim_utils.PinholeCameraCfg(focal_length=18.0),
+        offset=CameraCfg.OffsetCfg(
+            pos=(-0.10, 0.35, 0.85),
+            rot=(-0.4691, -0.1673, 0.2913, 0.8168), 
+            convention="opengl",
+        ),
     )
 
     #force sensor
