@@ -9,20 +9,9 @@ from isaaclab.utils import configclass
 if TYPE_CHECKING:
     from isaaclab.envs import ManagerBasedRLEnv
 
-from Utils.text_embed import embed_text
+from Utils.tasks import TEXT_TEMPLATES  # noqa: F401
 
 
-TEXT_TEMPLATES = {
-    "object_cube_red": "red cube",
-    "object_cube_green": "green cube",
-    "object_cube_blue": "blue cube",
-    "object_cuboid_red": "red block",
-    "object_cuboid_green": "green block",
-    "object_cuboid_blue": "blue block",
-    "object_cylinder_red": "red cylinder",
-    "object_cylinder_green": "green cylinder",
-    "object_cylinder_blue": "blue cylinder",
-}
 
 
 class PickPlaceCommand(CommandTerm):
@@ -33,12 +22,13 @@ class PickPlaceCommand(CommandTerm):
 
         super().__init__(cfg, env)
         self.object_idx = torch.zeros(self.num_envs, dtype=torch.long, device=self.device)
-        self.text_embedding = torch.zeros(self.num_envs, 512, device=self.device)
 
     @property
     def command(self):
 
-        return self.text_embedding
+        """Commanded object index as (N, 1) float -> recorded as obs/command."""
+
+        return self.object_idx.float().unsqueeze(-1)
 
     def _update_metrics(self):
         pass
@@ -47,17 +37,14 @@ class PickPlaceCommand(CommandTerm):
 
         idx = torch.randint(len(self.cfg.object_names), (len(env_ids),), device=self.device)
         self.object_idx[env_ids] = idx
-        texts = [TEXT_TEMPLATES[self.cfg.object_names[i]] for i in idx.tolist()]
-        self.text_embedding[env_ids] = embed_text(texts, self.device)
 
     def _update_command(self):
         pass
 
-    def set_object_by_language(self, text: str, object_name: str, env_ids=None):
+    def set_object(self, object_name: str, env_ids=None):
 
         env_ids = env_ids if env_ids is not None else slice(None)
         self.object_idx[env_ids] = self.cfg.object_names.index(object_name)
-        self.text_embedding[env_ids] = embed_text([text], self.device)
 
 @configclass
 class PickPlaceCommandCfg(CommandTermCfg):

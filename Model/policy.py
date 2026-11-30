@@ -1,68 +1,64 @@
 import torch
 import torch.nn as nn
 
-from .vision_encoder import build_resnet18_encoder
-from .noise_pred_net import NoisePredNet
-from .scheduler import DDPMScheduler
+from lerobot.configs.types import FeatureType, PolicyFeature
+from lerobot.policies.factory import make_pre_post_processors
+from lerobot.policies.smolvla.modeling_smolvla import SmolVLAPolicy
 
 
-class DiffusionPolicy(nn.Module):
+BASE = "lerobot/smolvla_base"
+IMAGE_KEY, STATE_KEY = "observation.images.camera1", "observation.state"
+INPUT_FEATURES = {
+    IMAGE_KEY: PolicyFeature(type=FeatureType.VISUAL, shape=(3, 256, 256)),
+    STATE_KEY: PolicyFeature(type=FeatureType.STATE, shape=(13,)),
+}
+OUTPUT_FEATURES = {"action": PolicyFeature(type=FeatureType.ACTION, shape=(8,))}
 
-    def __init__(self, action_dim: int = 8, obs_horizon: int = 1, action_horizon: int = 16, num_train_timesteps: int = 100):
+class Policy(nn.Module):
+    """stats given  -> start fine-tuning from smolvla_base with our features + our normalization stats.
+       stats None   -> load one of our checkpoints (features, stats, tokenizer saved with it)."""
 
+    def __init__(self, path: str = BASE, stats: dict | None = None, device: str = "cuda"):
         super().__init__()
-        self.obs_horizon = obs_horizon
-        self.action_horizon = action_horizon
-        self.action_dim = action_dim
+        self.model = SmolVLAPolicy.from_pretrained(path)
+        if stats is not None:
+            self.model.config.input_features = INPUT_FEATURES
+            self.model.config.output_features = OUTPUT_FEATURES
+            self.model.config.device = device
+            self.preprocess, self.postprocess = make_pre_post_processors(self.model.config, dataset_stats=stats)
+        else:
+            self.preprocess, self.postprocess = make_pre_post_processors(
+                self.model.config, pretrained_path=path,
+                preprocessor_overrides={"device_processor": {"device": device}})
+        self.model.to(device)
+        self.chunk_size = self.model.config.chunk_size
 
-        self.vision_encoder = build_resnet18_encoder(pretrained=True)
-        vision_dim, proprio_dim, command_dim = 512, 9 + 3 + 1, 512  # joint_pos + ee_pos + grasping
-        cond_dim = (vision_dim + proprio_dim) * obs_horizon + command_dim
-
-        self.noise_pred_net = NoisePredNet(action_dim=action_dim, cond_dim=cond_dim)
-        self.scheduler = DDPMScheduler(num_train_timesteps=num_train_timesteps)
-
-    def to(self, *args, **kwargs):
-
-        super().to(*args, **kwargs)
-        self.scheduler.to(*args, **kwargs)
-
-        return self
-
-    def encode_obs(self, batch: dict) -> torch.Tensor:
-
-        B, To = batch["image"].shape[:2]
-        images = batch["image"].reshape(B * To, *batch["image"].shape[2:])
-        vision_feat = self.vision_encoder(images).reshape(B, To, -1)
-
-        proprio = torch.cat([batch["joint_pos"], batch["ee_pos"], batch["grasping"]], dim=-1)
-        obs_feat = torch.cat([vision_feat, proprio], dim=-1).reshape(B, -1)
-
-        return torch.cat([obs_feat, batch["command"]], dim=-1)
-
-    def compute_loss(self, batch: dict) -> torch.Tensor:
-
-        cond = self.encode_obs(batch)
-        actions = batch["action"]
-        noise = torch.randn_like(actions)
-        t = torch.randint(0, self.scheduler.num_train_timesteps, (actions.shape[0],), device=actions.device)
-        noisy_actions = self.scheduler.add_noise(actions, noise, t)
-        pred_noise = self.noise_pred_net(noisy_actions, t, cond)
-
-        return nn.functional.mse_loss(pred_noise, noise)
-
-    @torch.no_grad()
-    def sample_actions(self, batch: dict) -> torch.Tensor:
-
-        cond = self.encode_obs(batch)
-        B, device = cond.shape[0], cond.device
-        sample = torch.randn(B, self.action_horizon, self.action_dim, device=device)
-        for t in reversed(range(self.scheduler.num_train_timesteps)):
-            t_batch = torch.full((B,), t, device=device, dtype=torch.long)
-            pred_noise = self.noise_pred_net(sample, t_batch, cond)
-            sample = self.scheduler.step(pred_noise, t, sample)
-
-        return sample
+    def trainable_parameters(self) -> list[nn.Parameter]:
+        
+        return [p for p in self.model.parameters() if p.requires_grad]
 
     def forward(self, batch: dict) -> torch.Tensor:
-        return self.compute_loss(batch)
+        """Raw dataset batch -> flow-matching loss."""
+        
+        batch = self.preprocess(batch)
+        batch["actions_id_pad"] = batch["action_is_pad"]
+        loss, _ = self.model.forward(batch)
+        return loss
+
+    @torch.no_grad()
+    def sample_actions(self, obs: dict, tasks: list[str]) -> torch.Tensor:
+        """Env obs (N envs) + task strings -> un-normalized action chunk (N, 50, 8) on the env device."""
+        
+        frame = {
+            STATE_KEY: torch.cat([obs["joint_pos"], obs["ee_pos"], obs["grasping"]], -1).float(),
+            IMAGE_KEY: obs["image"][..., :3].permute(0, 3, 1, 2).float() / 255.0,
+            "task": tasks,
+        }
+        chunk = self.model.predict_action_chunk(self.preprocess(frame))
+        return self.postprocess(chunk).to(obs["joint_pos"].device)
+
+    def save(self, path: str):
+        
+        self.model.save_pretrained(path)
+        self.preprocess.save_pretrained(path)
+        self.postprocess.save_pretrained(path)

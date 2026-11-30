@@ -76,8 +76,8 @@ class PickPlaceSceneCfg(InteractiveSceneCfg):
     camera = CameraCfg(
         prim_path="{ENV_REGEX_NS}/HeadCam",
         update_period=1/30.0,
-        height=224,
-        width=224,
+        height=256,
+        width=256,
         data_types=["rgb"],
         spawn=sim_utils.PinholeCameraCfg(focal_length=18.0),
         offset=CameraCfg.OffsetCfg(
