@@ -165,6 +165,7 @@ if __name__ == "__main__":
             phase_done = torch.where(gripper_phase, phase_steps >= GRIPPER_WAIT, reached)
             phase_done = torch.where(phase == WAIT, phase_steps >= WAIT_STEPS, phase_done)
             advance = phase_done & (phase < HOME)
+            phase = torch.where(advance, phase + 1, phase)
             phase_steps = torch.where(advance, torch.zeros_like(phase_steps), phase_steps)
 
             reset_ids = (terminated | truncated).nonzero(as_tuple=False).squeeze(-1)
