@@ -31,7 +31,13 @@ from isaaclab.envs import ManagerBasedRLEnv
 from Model.policy import DiffusionPolicy
 from Simulator.env import OBJECT_NAMES, PickPlaceEnvCfg
 from Simulator.mdp.commands import TEXT_TEMPLATES
-from Utils.normalization import NORM_PROPRIO_KEYS, normalize_image, normalize_proprio, unnormalize_action
+from Utils.normalization import (
+    NORM_PROPRIO_KEYS,
+    normalize_image,
+    normalize_proprio,
+    unnormalize_action,
+    normalize_cmd,
+)
 
 OBS_KEYS = ["image", "joint_pos", "ee_pos", "grasping"]
 TEXT_TO_OBJECT = {text: name for name, text in TEXT_TEMPLATES.items()}
@@ -58,7 +64,7 @@ def preprocess(hist: dict, command: torch.Tensor, stats: dict, device: str) -> d
     for k in NORM_PROPRIO_KEYS:
         batch[k] = normalize_proprio(hist[k].cpu().numpy().astype(np.float32), stats, k)
     batch = {k: torch.from_numpy(np.ascontiguousarray(v)).float().to(device) for k, v in batch.items()}
-    batch["command"] = command.float()
+    batch["command"] = torch.from_numpy(normalize_cmd(command.cpu().numpy(), stats)).float().to(device)
     return batch
 
 

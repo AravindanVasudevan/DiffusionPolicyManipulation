@@ -9,7 +9,8 @@ from .normalization import (
     NORM_PROPRIO_KEYS,
     normalize_action,
     normalize_image,
-    normalize_proprio
+    normalize_proprio,
+    normalize_cmd
 )
 
 class PickPlaceDataset(Dataset):
@@ -36,7 +37,7 @@ class PickPlaceDataset(Dataset):
                 demo = {
                     "image": g["obs/image"][t0:],
                     "grasping": g["obs/grasping"][t0:].astype(np.float32),
-                    "command": g["obs/command"][0].astype(np.float32),
+                    "command": normalize_cmd(g["obs/command"][0].astype(np.float32), stats),
                     "action": normalize_action(raw_action[t0:], stats),
                 }
                 for k in NORM_PROPRIO_KEYS:
