@@ -35,7 +35,6 @@ print('OK', torch.__version__, numpy.__version__, transformers.__version__)"
 
 ```bash
 # 1. Collect scripted demos -> Dataset/pick_place_demos.hdf5
-#    (the recorder appends to an existing file; delete it to start fresh)
 python Scripts/collect_dataset.py --num_envs 8 --num_demos 500 --headless
 
 # 2. Fine-tune SmolVLA -> checkpoints/step_XXXXXX/ and checkpoints/latest/
