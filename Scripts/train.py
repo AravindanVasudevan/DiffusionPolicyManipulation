@@ -7,7 +7,7 @@ parser.add_argument("--max_iterations", type=int, default=20000, help="Number of
 parser.add_argument("--batch_size", type=int, default=64)
 parser.add_argument("--lr", type=float, default=1e-4)
 parser.add_argument("--val_fraction", type=float, default=0.1, help="Fraction of demos held out for validation.")
-parser.add_argument("--save_every", type=int, default=1000)
+parser.add_argument("--val_every", type=int, default=1000, help="Validate (and update best/latest checkpoints) every N iterations.")
 parser.add_argument("--resume", action="store_true", help="Continue from <checkpoint_dir>/latest.")
 args_cli = parser.parse_args()
 
@@ -58,18 +58,20 @@ def lr_lambda(it: int, warmup: int = 1000) -> float:
 def validate(model, loader) -> float:
 
     model.eval()
-    with torch.autocast("cuda", dtype=torch.bfloat16):
-        losses = [model(b).item() for b in loader]
+    with torch.random.fork_rng(devices=[torch.cuda.current_device()]):
+        with torch.autocast("cuda", dtype=torch.bfloat16):
+            losses = [model(b).item() for b in loader]
     model.train()
     return float(np.mean(losses))
 
 
-def save_checkpoint(path, it, model, optimizer, scheduler, train_keys, val_keys):
+def save_checkpoint(path, it, model, optimizer, scheduler, train_keys, val_keys, best_val):
     """Policy weights + processors (stats, tokenizer) via save_pretrained, training state alongside."""
 
     model.save(path)
     torch.save({"iteration": it, "optimizer": optimizer.state_dict(), "lr_scheduler": scheduler.state_dict(),
-                "train_keys": train_keys, "val_keys": val_keys}, os.path.join(path, "train_state.pt"))
+                "train_keys": train_keys, "val_keys": val_keys, "best_val": best_val},
+               os.path.join(path, "train_state.pt"))
 
 
 if __name__ == "__main__":
@@ -103,11 +105,12 @@ if __name__ == "__main__":
     optimizer = torch.optim.AdamW(params, lr=args_cli.lr, betas=(0.9, 0.95), weight_decay=1e-10)
     scheduler = torch.optim.lr_scheduler.LambdaLR(optimizer, lr_lambda)
 
-    start_it = 0
+    start_it, best_val = 0, float("inf")
     if state is not None:
         optimizer.load_state_dict(state["optimizer"])
         scheduler.load_state_dict(state["lr_scheduler"])
         start_it = state["iteration"]
+        best_val = state.get("best_val", float("inf"))
 
     model.train()
     batches, running = infinite(train_loader), 0.0
@@ -126,10 +129,16 @@ if __name__ == "__main__":
                   f"lr {scheduler.get_last_lr()[0]:.2e}", flush=True)
             running = 0.0
 
-        if (it + 1) % args_cli.save_every == 0 or it + 1 == args_cli.max_iterations:
-            msg = f"[train] saved it {it + 1}"
+        if (it + 1) % args_cli.val_every == 0 or it + 1 == args_cli.max_iterations:
+            msg = f"[train] it {it + 1}"
+            save = lambda name: save_checkpoint(os.path.join(ckpt_dir, name), it + 1, model, optimizer, scheduler,
+                                                train_keys, val_keys, best_val)
             if val_loader is not None:
-                msg += f"  val loss {validate(model, val_loader):.4f}"
-            for name in (f"step_{it + 1:06d}", "latest"):
-                save_checkpoint(os.path.join(ckpt_dir, name), it + 1, model, optimizer, scheduler, train_keys, val_keys)
+                val = validate(model, val_loader)
+                msg += f"  val loss {val:.4f}"
+                if val < best_val:
+                    best_val = val
+                    save("best")
+                    msg += "  -> new best, saved checkpoints/best"
+            save("latest")
             print(msg, flush=True)
