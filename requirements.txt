@@ -4,3 +4,4 @@ torchvision
 numpy
 h5py
 transformers
+hf_transfer

@@ -11,12 +11,24 @@ Install [Isaac Lab](https://isaac-sim.github.io/IsaacLab/) first, then, in the s
 ```bash
 pip install -r requirements.txt
 
-# LeRobot's runtime deps, with numpy/torch/transformers pinned to Isaac Sim's versions
-pip install "datasets>=4,<5" "pyarrow==21.0.0" "deepdiff>=7.0.1,<9" "accelerate>=1.10,<2" \
-    "diffusers>=0.27.2,<0.36" "av>=15,<16" "pyserial>=3.5,<4" "num2words>=0.5.14,<0.6" 
+# 1) Lock the torch / torchvision / numpy that Isaac Lab installed, so pip can't change them
+python -c "import torch, torchvision, numpy as np; v = lambda m: m.__version__.split('+')[0]; \
+print(f'torch=={v(torch)}\ntorchvision=={v(torchvision)}\nnumpy=={np.__version__}')" > /tmp/isaac_pins.txt
 
-# LeRobot itself, without dependency resolution
-pip install --no-deps lerobot==0.4.4 draccus==0.10.0 mergedeep "pyyaml-include==1.4.1" typing-inspect mypy_extensions
+# 2) LeRobot's runtime deps (transformers 4.x and huggingface-hub < 0.36 are what LeRobot 0.4.4 needs)
+pip install -c /tmp/isaac_pins.txt \
+    "transformers>=4.57.1,<5" "huggingface-hub>=0.34.2,<0.36" "safetensors>=0.4.3,<1" \
+    "datasets>=4,<5" "pyarrow==21.0.0" "deepdiff>=7.0.1,<9" "accelerate>=1.10,<2" \
+    "diffusers>=0.27.2,<0.36" "av>=15,<16" "pyserial>=3.5,<4" "num2words>=0.5.14,<0.6" \
+    "imageio[ffmpeg]>=2.34,<3" "einops>=0.8,<0.9" "termcolor>=2.4,<4" "jsonlines>=4,<5" \
+    "gymnasium>=1.1.1,<2" "opencv-python-headless>=4.9,<4.13"
+
+# 3) LeRobot itself, without dependency resolution (its own pins would replace Isaac's torch/numpy)
+pip install --no-deps lerobot==0.4.4 draccus==0.10.0 mergedeep "pyyaml-include==1.4.1" typing-inspect mypy_extensions toml
+
+# 4) Check
+python -c "from lerobot.policies.smolvla.modeling_smolvla import SmolVLAPolicy; import torch, numpy, transformers; \
+print('OK', torch.__version__, numpy.__version__, transformers.__version__)"
 ```
 
 ## Usage
