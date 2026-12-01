@@ -13,8 +13,7 @@ pip install -r requirements.txt
 
 # LeRobot's runtime deps, with numpy/torch/transformers pinned to Isaac Sim's versions
 pip install "datasets>=4,<5" "pyarrow==21.0.0" "deepdiff>=7.0.1,<9" "accelerate>=1.10,<2" \
-    "diffusers>=0.27.2,<0.36" "av>=15,<16" "pyserial>=3.5,<4" "num2words>=0.5.14,<0.6" \
-    -c <(printf "numpy==1.26.0\ntorch==2.7.0+cu128\ntorchvision==0.22.0+cu128\ntransformers==4.57.6\nhuggingface-hub==0.36.2\n")
+    "diffusers>=0.27.2,<0.36" "av>=15,<16" "pyserial>=3.5,<4" "num2words>=0.5.14,<0.6" 
 
 # LeRobot itself, without dependency resolution
 pip install --no-deps lerobot==0.4.4 draccus==0.10.0 mergedeep "pyyaml-include==1.4.1" typing-inspect mypy_extensions
