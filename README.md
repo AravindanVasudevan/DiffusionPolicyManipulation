@@ -6,14 +6,14 @@ e.g. *"pick up the red cube and place it in the target bin"*. It picks one of 9 
 
 ## Setup
 
-Tested with Isaac Sim 5.1.0 + Isaac Lab v2.3.2 on Python 3.11. Don't use Isaac Lab `main` (3.x): it needs
-Python 3.12, a 595+ driver and transformers 5, which LeRobot 0.4.4 doesn't support.
+Tested with Isaac Sim 5.1.0 + Isaac Lab v2.3.2 on Python 3.11.
 
 ### Isaac Sim + Isaac Lab
 
 ```bash
-conda create -y -n isaac python=3.11
-conda activate isaac                     # isaaclab.sh installs into the activated env
+# Needs Python 3.11. If `python3.11` is missing: apt install -y python3.11 python3.11-venv python3.11-dev
+python3.11 -m venv isaac
+source isaac/bin/activate
 export OMNI_KIT_ACCEPT_EULA=YES
 pip install --upgrade pip
 pip install "isaacsim[all,extscache]==5.1.0" --extra-index-url https://pypi.nvidia.com
