@@ -33,7 +33,7 @@ python -c "import isaacsim, isaaclab, torch; print(torch.__version__, torch.cuda
 
 ### This repo
 
-In the same environment:
+After cloning the repo. In the same environment:
 
 ```bash
 pip install -r requirements.txt
