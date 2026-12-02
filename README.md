@@ -6,7 +6,34 @@ e.g. *"pick up the red cube and place it in the target bin"*. It picks one of 9 
 
 ## Setup
 
-Install [Isaac Lab](https://isaac-sim.github.io/IsaacLab/) first, then, in the same environment:
+Tested with Isaac Sim 5.1.0 + Isaac Lab v2.3.2 on Python 3.11. Don't use Isaac Lab `main` (3.x): it needs
+Python 3.12, a 595+ driver and transformers 5, which LeRobot 0.4.4 doesn't support.
+
+### Isaac Sim + Isaac Lab
+
+```bash
+conda create -y -n isaac python=3.11
+conda activate isaac                     # isaaclab.sh installs into the activated env
+export OMNI_KIT_ACCEPT_EULA=YES
+pip install --upgrade pip
+pip install "isaacsim[all,extscache]==5.1.0" --extra-index-url https://pypi.nvidia.com
+pip install -U torch==2.7.0 torchvision==0.22.0 --index-url https://download.pytorch.org/whl/cu128
+
+git clone --branch v2.3.2 https://github.com/isaac-sim/IsaacLab.git
+cd IsaacLab
+echo "setuptools<81" > /tmp/build_constraints.txt
+pip install --build-constraint /tmp/build_constraints.txt flatdict==4.0.1
+./isaaclab.sh --install
+pip install "tensordict<0.15"
+cd ..
+
+# Check
+python -c "import isaacsim, isaaclab, torch; print(torch.__version__, torch.cuda.is_available())"
+```
+
+### This repo
+
+In the same environment:
 
 ```bash
 pip install -r requirements.txt
@@ -34,10 +61,11 @@ print('OK', torch.__version__, numpy.__version__, transformers.__version__)"
 ## Usage
 
 ```bash
-# 1. Collect scripted demos -> Dataset/pick_place_demos.hdf5
-python Scripts/collect_dataset.py --num_envs 8 --num_demos 500 --headless
+# 1. Collect scripted demos -> Dataset/pick_place_demos.hdf5 (overwrites an existing file)
+#    The first run on a fresh install spends a few minutes compiling shaders.
+python Scripts/collect_dataset.py --num_envs 8 --num_demos 2000 --headless
 
-# 2. Fine-tune SmolVLA -> checkpoints/step_XXXXXX/ and checkpoints/latest/
+# 2. Fine-tune SmolVLA -> checkpoints/best/ (lowest val loss) and checkpoints/latest/
 python Scripts/train.py --batch_size 64 --max_iterations 20000
 python Scripts/train.py --resume            # continue from checkpoints/latest/
 

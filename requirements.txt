@@ -1,7 +1,3 @@
-# Isaac Lab (isaaclab, isaaclab_assets) is installed separately
-torch
-torchvision
-numpy
-h5py
-transformers
+# Isaac Sim 5.1 + Isaac Lab v2.3.2 (torch, torchvision, numpy, h5py) are installed first, see README
+transformers>=4.57.1,<5
 hf_transfer
