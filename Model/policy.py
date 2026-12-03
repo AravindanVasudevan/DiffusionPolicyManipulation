@@ -33,9 +33,26 @@ class Policy(nn.Module):
         self.model.to(device)
         self.chunk_size = self.model.config.chunk_size
 
-    def trainable_parameters(self) -> list[nn.Parameter]:
-        
-        return [p for p in self.model.parameters() if p.requires_grad]
+        # Unfreeze the SigLIP vision encoder; the rest of the VLM (connector, text model) stays frozen.
+        # Done on every load: train_expert_only=True re-freezes the whole VLM when a checkpoint is built.
+        self.model.config.freeze_vision_encoder = False
+        self.model.model.vlm_with_expert.freeze_vision_encoder = False
+        for p in self.vision_encoder.parameters():
+            p.requires_grad = True
+
+    @property
+    def vision_encoder(self) -> nn.Module:
+        return self.model.model.vlm_with_expert.get_vlm_model().vision_model
+
+    def param_groups(self, lr: float, vision_lr_scale: float = 0.1) -> list[dict]:
+        """Action expert + projections at lr, vision encoder at lr * vision_lr_scale."""
+
+        vision_ids = {id(p) for p in self.vision_encoder.parameters()}
+        trainable = [p for p in self.model.parameters() if p.requires_grad]
+        return [
+            {"params": [p for p in trainable if id(p) not in vision_ids], "lr": lr},
+            {"params": [p for p in trainable if id(p) in vision_ids], "lr": lr * vision_lr_scale},
+        ]
 
     def forward(self, batch: dict) -> torch.Tensor:
         """Raw dataset batch -> flow-matching loss."""

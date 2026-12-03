@@ -100,9 +100,11 @@ if __name__ == "__main__":
         val_loader = DataLoader(PickPlaceDataset(data_path, val_keys, model.chunk_size),
                                 batch_size=args_cli.batch_size, shuffle=False, num_workers=2)
 
-    params = model.trainable_parameters()
-    print(f"[train] trainable params: {sum(p.numel() for p in params) / 1e6:.1f}M")
-    optimizer = torch.optim.AdamW(params, lr=args_cli.lr, betas=(0.9, 0.95), weight_decay=1e-10)
+    groups = model.param_groups(args_cli.lr)
+    params = [p for g in groups for p in g["params"]]
+    print(f"[train] trainable params: {sum(p.numel() for p in params) / 1e6:.1f}M "
+          f"(vision encoder {sum(p.numel() for p in groups[1]['params']) / 1e6:.1f}M at lr {groups[1]['lr']:.1e})")
+    optimizer = torch.optim.AdamW(groups, betas=(0.9, 0.95), weight_decay=1e-10)
     scheduler = torch.optim.lr_scheduler.LambdaLR(optimizer, lr_lambda)
 
     start_it, best_val = 0, float("inf")
