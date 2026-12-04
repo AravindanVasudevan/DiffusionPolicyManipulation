@@ -73,3 +73,25 @@ python Scripts/train.py --resume            # continue from checkpoints/latest/
 python Scripts/evaluate.py --checkpoint checkpoints/latest --num_envs 4 --headless
 python Scripts/evaluate.py --checkpoint checkpoints/latest --command "red cube"
 ```
+
+## Results
+
+SmolVLA fine-tuned on 2000 scripted demos (vision encoder unfrozen), evaluated on 5 random episodes: **2/5 success**.
+
+<p align="center">
+  <img src="media/train_loss.png" width="49%" alt="training loss">
+  <img src="media/val_loss.png" width="49%" alt="validation loss">
+</p>
+
+<p align="center">
+  <img src="media/best/episode_02_blue_block_success.gif" width="49%" alt="blue block: success">
+  <img src="media/best/episode_03_red_cube_success.gif" width="49%" alt="red cube: success">
+</p>
+
+Failures (missed grasps, wrong object):
+
+<p align="center">
+  <img src="media/best/episode_01_blue_cylinder_fail.gif" width="32%" alt="blue cylinder: fail">
+  <img src="media/best/episode_04_blue_cube_fail.gif" width="32%" alt="blue cube: fail">
+  <img src="media/best/episode_05_green_block_fail.gif" width="32%" alt="green block: fail">
+</p>
